@@ -34,6 +34,12 @@ databaseTest('domain models read and write tenant records', async () => {
         passwordHash: 'test-hash',
         displayName: 'Model Test',
       });
+      const platformAdmin = await client.query(
+        `INSERT INTO public.platform_admins (user_id)
+         VALUES ($1)
+         RETURNING user_id, granted_by_user_id, granted_at`,
+        [user.id],
+      );
       const department = await createDepartment(client, {
         tenantId: tenant.id,
         name: 'IT',
@@ -57,6 +63,10 @@ databaseTest('domain models read and write tenant records', async () => {
       await expect(findUserByEmail(client, user.email.toUpperCase())).resolves.toMatchObject({
         id: user.id,
         email: user.email,
+      });
+      expect(platformAdmin.rows[0]).toMatchObject({
+        user_id: user.id,
+        granted_by_user_id: null,
       });
       await expect(
         findTenantMembership(client, tenant.id, user.id),

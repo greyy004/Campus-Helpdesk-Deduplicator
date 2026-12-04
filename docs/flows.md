@@ -4,15 +4,14 @@ This document shows the expected behavior for reporters, staff, administrators, 
 
 ## Tenant provisioning flow (proposed)
 
-This flow is a design proposal. The current schema has no platform administrator role, tenant creator field, or invitation table. The application does not implement tenant provisioning or login yet.
+This flow is a design proposal. The schema now includes a `platform_admins` table, but it does not yet record the tenant creator or store invitations. The application does not implement tenant provisioning or login yet.
 
 Start with operator-only provisioning. A platform administrator creates a tenant and invites its first tenant administrator. Keep these roles separate: a platform administrator can create tenants, while a tenant administrator manages one tenant. A tenant membership with role `admin` must not grant platform-wide access.
 
 ### Proposed schema additions
 
-Add these schema elements in a new migration. Do not edit migrations that have already run.
+The `platform_admins` grant table is defined in `005_platform_admins.sql`. Add the remaining schema elements in new migrations. Do not edit migrations that have already run.
 
-- Add a `platform_admins` table keyed by `user_id`, referencing `users(id)`. Track when the grant was created and, if needed, revoked. Bootstrap the first platform administrator through a controlled operator or deployment process.
 - Add `tenants.created_by_user_id`, referencing `users(id)`. This records who created a tenant. It does not grant platform-administrator permission.
 - Add a `tenant_invitations` table with a tenant, invited user, token hash, expiry, acceptance and revocation timestamps, and inviter.
 - Allow an invited user to have a null `password_hash` until the user accepts the invitation. Add an invited state to `users.status` and `tenant_memberships.status`.

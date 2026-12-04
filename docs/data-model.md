@@ -10,6 +10,7 @@ The schema is defined by the ordered SQL migrations in `server/src/db/migrations
 erDiagram
     TENANT ||--o{ TENANT_MEMBERSHIP : grants
     USER ||--o{ TENANT_MEMBERSHIP : joins
+    USER ||--o| PLATFORM_ADMIN : has
     TENANT ||--o{ DEPARTMENT : contains
     TENANT ||--o{ CATEGORY : contains
     TENANT ||--o{ MASTER_TICKET : contains
@@ -53,6 +54,18 @@ erDiagram
 | `status` | VARCHAR | Account status |
 
 Use a unique index on lowercase `email`. One account can belong to more than one tenant.
+
+### Platform administrators
+
+The `platform_admins` table grants platform-level authority separately from tenant membership roles. A row means the user has platform administrator access. Delete the row to revoke that grant.
+
+| Column | Type | Purpose |
+|---|---|---|
+| `user_id` | UUID | Platform administrator and primary key; references `users.id` |
+| `granted_by_user_id` | UUID, nullable | User who granted access; null for an initial operator bootstrap |
+| `granted_at` | TIMESTAMPTZ | Time the grant was created |
+
+The schema does not enforce that `granted_by_user_id` is itself a platform administrator. Application authorization must check for a row in `platform_admins`. A tenant membership with role `admin` does not grant platform authority.
 
 ### Tenant memberships
 

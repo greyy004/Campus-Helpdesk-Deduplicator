@@ -19,6 +19,7 @@ The migration files group schema changes by domain:
 - `002_ticket_workflow.sql` creates Master Tickets, Child Reports, and ticket history.
 - `003_model_support.sql` creates model data and tenant audit records.
 - `004_updated_at_triggers.sql` updates timestamps on mutable records.
+- `005_platform_admins.sql` records platform-level administrator grants.
 
 ## Database query modules
 
@@ -54,6 +55,8 @@ The migrations support PostgreSQL 15 or later. They do not enable Row-Level Secu
 ## Account and tenant model
 
 `users` stores a person's global login identity. `tenant_memberships` stores that person's tenant-specific role, department, and membership status. A person can join more than one institution without a separate password record for each one.
+
+`platform_admins` grants platform-level access independently of tenant roles. Its `user_id` references a global user. Delete the row to revoke the grant. `granted_by_user_id` may be null when an operator bootstraps the first platform administrator. The schema does not verify that the grantor has platform-admin access.
 
 Foreign keys such as `(tenant_id, master_ticket_id)` prevent a ticket in one tenant from referencing a report, department, or user membership in another tenant. The API must still check tenant authorization on every request.
 
