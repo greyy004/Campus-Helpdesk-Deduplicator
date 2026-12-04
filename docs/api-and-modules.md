@@ -2,34 +2,20 @@
 
 This document defines the planned server structure. It is a reference for implementation and testing.
 
-## Suggested server structure
+## Implemented foundation
 
-```text
-server/src/
-├── app.js
-├── server.js
-├── config/
-├── middleware/
-├── modules/
-│   ├── auth/
-│   ├── tenancy/
-│   ├── reports/
-│   ├── tickets/
-│   ├── departments/
-│   ├── categories/
-│   ├── analytics/
-│   └── models/
-├── algorithms/
-│   ├── text/
-│   ├── tfidf/
-│   ├── clustering/
-│   ├── classification/
-│   └── priority/
-├── db/
-└── test/
+The Express app responds to `GET /api/health` with:
+
+```json
+{
+  "status": "ok",
+  "service": "secluva-api"
+}
 ```
 
-Keep framework setup separate from domain modules. Keep pure algorithm code separate from database access.
+Run the API from the `server` directory with `npm run dev`. Set `PORT` to change the default port.
+
+See [Repository structure](./repository-structure.md) for the current tree, module ownership, and incremental growth guidance.
 
 ## Planned API groups
 

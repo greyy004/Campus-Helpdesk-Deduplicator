@@ -2,27 +2,31 @@
 
 The database is PostgreSQL. Use UUID primary keys and tenant-scoped foreign keys.
 
+The schema is defined by the ordered SQL migrations in `server/src/db/migrations`. Runtime queries belong to model files in `server/src/modules`. Route middleware validates requests. Database constraints protect tenant relationships and stored states.
+
 ## Core relationships
 
 ```mermaid
 erDiagram
-    TENANT ||--o{ USER : contains
+    TENANT ||--o{ TENANT_MEMBERSHIP : grants
+    USER ||--o{ TENANT_MEMBERSHIP : joins
     TENANT ||--o{ DEPARTMENT : contains
     TENANT ||--o{ CATEGORY : contains
     TENANT ||--o{ MASTER_TICKET : contains
     TENANT ||--o{ CHILD_REPORT : contains
     TENANT ||--o{ MODEL_VOCABULARY : contains
 
-    USER ||--o{ CHILD_REPORT : submits
-    USER }o--o{ MASTER_TICKET : follows
-    DEPARTMENT ||--o{ USER : assigns
+    TENANT_MEMBERSHIP ||--o{ CHILD_REPORT : submits
+    TENANT_MEMBERSHIP }o--o{ MASTER_TICKET_FOLLOWER : follows
+    DEPARTMENT ||--o{ TENANT_MEMBERSHIP : assigns
     DEPARTMENT ||--o{ MASTER_TICKET : owns
     CATEGORY ||--o{ MASTER_TICKET : groups
     CATEGORY ||--o{ CHILD_REPORT : classifies
     MASTER_TICKET ||--o{ CHILD_REPORT : contains
     MASTER_TICKET ||--o{ TICKET_COMMENT : contains
-    MASTER_TICKET ||--o{ STATUS_HISTORY : contains
-    CHILD_REPORT ||--o{ DUPLICATE_DECISION : has
+    MASTER_TICKET ||--o{ MASTER_TICKET_STATUS_HISTORY : records
+    CHILD_REPORT ||--o{ CHILD_REPORT_STATUS_HISTORY : records
+    CHILD_REPORT ||--o{ DUPLICATE_DECISION : records
 ```
 
 ## Core tables
@@ -42,16 +46,25 @@ erDiagram
 
 | Column | Type | Purpose |
 |---|---|---|
-| `id` | UUID | User identifier |
-| `tenant_id` | UUID | Owning tenant |
+| `id` | UUID | Global user identifier |
 | `email` | VARCHAR | Login email |
 | `password_hash` | VARCHAR | Hashed password |
 | `display_name` | VARCHAR | Display name |
-| `role` | VARCHAR | Student, faculty, staff, or admin |
-| `department_id` | UUID, nullable | Assigned department for staff |
 | `status` | VARCHAR | Account status |
 
-Use the unique constraint `(tenant_id, email)`.
+Use a unique index on lowercase `email`. One account can belong to more than one tenant.
+
+### Tenant memberships
+
+| Column | Type | Purpose |
+|---|---|---|
+| `tenant_id` | UUID | Institution |
+| `user_id` | UUID | Global user account |
+| `role` | VARCHAR | Student, faculty, staff, or admin |
+| `department_id` | UUID, nullable | Assigned department for staff |
+| `status` | VARCHAR | Membership status |
+
+Use `(tenant_id, user_id)` as the primary key. Store roles and department assignments on the membership because they can differ by institution.
 
 ### Departments
 
@@ -104,7 +117,7 @@ Use the unique constraint `(tenant_id, name)`.
 | `id` | UUID | Report identifier |
 | `tenant_id` | UUID | Owning tenant |
 | `master_ticket_id` | UUID | Linked Master Ticket |
-| `reporter_id` | UUID | Reporting user |
+| `reporter_user_id` | UUID | Reporting user with a tenant membership |
 | `category_id` | UUID | Selected category |
 | `title` | VARCHAR | Original title |
 | `description` | TEXT | Original description |
@@ -125,19 +138,19 @@ Store tenant-scoped and model-version-scoped features.
 | Column | Type | Purpose |
 |---|---|---|
 | `tenant_id` | UUID | Owning tenant |
-| `model_version` | VARCHAR | Vocabulary version |
+| `model_version_id` | UUID | Model version |
 | `feature` | VARCHAR | Token or n-gram |
 | `document_frequency` | INTEGER | Document count |
 | `idf_weight` | NUMERIC | Calculated IDF weight |
 
-Use the unique constraint `(tenant_id, model_version, feature)`.
+Use `(tenant_id, model_version_id, feature)` as the primary key.
 
 ### Model class weights
 
 | Column | Type | Purpose |
 |---|---|---|
 | `tenant_id` | UUID | Owning tenant |
-| `model_version` | VARCHAR | Classifier version |
+| `model_version_id` | UUID | Classifier version |
 | `department_id` | UUID | Department class |
 | `feature` | VARCHAR | Token |
 | `token_count` | INTEGER | Count for the class |
@@ -145,9 +158,10 @@ Use the unique constraint `(tenant_id, model_version, feature)`.
 
 ## Recommended support tables
 
-- `tenant_memberships`
+- `tenant_memberships` for tenant-specific roles and department assignments
 - `ticket_comments`
-- `ticket_status_history`
+- `master_ticket_status_history`
+- `child_report_status_history`
 - `master_ticket_followers`
 - `duplicate_decisions`
 - `model_training_examples`
@@ -160,22 +174,25 @@ Use the unique constraint `(tenant_id, model_version, feature)`.
 
 Create these initial indexes:
 
-- `users(tenant_id, email)`
+- `users(lower(email))`
+- `tenant_memberships(user_id, tenant_id)`
 - `departments(tenant_id, name)`
 - `categories(tenant_id, name)`
 - `master_tickets(tenant_id, status, priority_score)`
 - `master_tickets(tenant_id, category_id, created_at)`
 - `child_reports(tenant_id, master_ticket_id, created_at)`
-- `child_reports(tenant_id, reporter_id, created_at)`
-- `model_vocabulary(tenant_id, model_version, feature)`
-- `model_class_weights(tenant_id, model_version, department_id, feature)`
+- `child_reports(tenant_id, reporter_user_id, created_at)`
+- `model_vocabulary(tenant_id, model_version_id, feature)`
+- `model_class_weights(tenant_id, model_version_id, department_id, feature)`
 - `master_ticket_followers(tenant_id, master_ticket_id, user_id)`
 
 ## Tenant integrity
 
 Do not rely on application checks alone. Use composite foreign keys where practical.
 
-For example, a Child Report must reference a Master Ticket and a tenant that agree. Both records must belong to the same tenant.
+The SQL schema lives in `server/src/db/migrations`. Its composite foreign keys require each Child Report, Master Ticket, category, department, and user membership to belong to the same tenant.
+
+The schema stores global login accounts in `users`. It stores each tenant-specific role and department in `tenant_memberships`.
 
 ```mermaid
 flowchart LR
