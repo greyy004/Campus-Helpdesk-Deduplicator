@@ -1,16 +1,31 @@
-# React + Vite
+# Secluva client
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React + Vite single-page app for the Secluva helpdesk. It talks to the Express API under `/api`.
 
-Currently, two official plugins are available:
+## Run
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Start the server first (see `docs/README.md`), then:
 
-## React Compiler
+```powershell
+cd client
+npm install
+npm run dev
+```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Open http://localhost:5173. Vite forwards `/api` to `http://localhost:3000`.
 
-## Expanding the Oxlint configuration
+## Screens by role
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+| Role | Screens |
+|---|---|
+| Student, faculty | Report an issue (with live duplicate suggestions), My reports (withdraw) |
+| Staff | Ticket queue, ticket detail (status, department, urgency, merge, move reports, grade placements, comments), analytics |
+| Admin | Everything staff can do, plus departments, categories, algorithm settings, and account creation |
+
+Sign up creates student or faculty accounts. Create the first admin with `npm run admin:create` in `server`, then create staff from the Admin screen.
+
+## Code layout
+
+- `src/shared/` API wrapper, sign-in state, hooks, and small components.
+- `src/features/<area>/` screens grouped by workflow: `auth`, `reports`, `tickets`, `admin`.
+- Routing is hash-based (`#/tickets/<id>`), so there is no router dependency.

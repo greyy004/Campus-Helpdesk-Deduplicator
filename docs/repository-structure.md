@@ -12,11 +12,13 @@ Secluva/
 │   ├── public/                            # Current
 │   └── src/                               # Current
 │       ├── main.jsx                       # Current: browser entry point
-│       ├── App.jsx                        # Current: Vite starter and app shell
-│       ├── features/                      # Add with the first product screen
-│       │   ├── reports/                   # Add with report screens
-│       │   └── tickets/                   # Add with staff ticket screens
-│       └── shared/                        # Add after cross-feature reuse
+│       ├── App.jsx                        # Current: sign-in gate, navigation, page routing
+│       ├── features/                      # Current: screens by workflow
+│       │   ├── auth/                      # Current: sign in and sign up
+│       │   ├── reports/                   # Current: new report, my reports
+│       │   ├── tickets/                   # Current: queue, ticket detail, analytics
+│       │   └── admin/                     # Current: departments, categories, settings, users
+│       └── shared/                        # Current: api, auth state, hooks, ui
 └── server/                                # Current
     ├── package.json                       # Current
     ├── src/                               # Current
@@ -82,7 +84,7 @@ Create `server/src/jobs/` only if the product adds asynchronous work that needs 
 
 ## Grow the client by workflow
 
-Keep the current Vite entry point and starter app flat until the first Secluva screen replaces it. Then group code by user-visible workflow, such as reports or tickets. Extract `shared/` components or API helpers only after multiple features use the same contract.
+Group client code by user-visible workflow (`auth`, `reports`, `tickets`, `admin`). `shared/` holds the API wrapper, sign-in state, hooks, and small components that more than one feature uses.
 
 Do not create empty `components/`, `hooks/`, `pages/`, or `lib/` directories as a default. A feature folder should make ownership clearer, not serve as a file-kind bucket.
 
@@ -99,7 +101,7 @@ Keep API and database integration tests under `server/test/`. Add focused unit t
 3. Add validation middleware at the HTTP boundary. Keep database integrity rules in PostgreSQL.
 4. Add a service only when a domain operation needs orchestration or a transaction.
 5. Add each algorithm folder when its implementation phase begins.
-6. Add client feature folders as real workflows replace the Vite starter.
+6. Add a client feature folder for each new workflow.
 7. Update [API and module boundaries](./api-and-modules.md) and [system architecture](./architecture.md) as implementation changes the planned boundaries.
 
 This approach avoids a disruptive reorganization and keeps each future feature close to the data and behavior it owns.

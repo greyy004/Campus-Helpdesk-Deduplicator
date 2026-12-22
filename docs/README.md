@@ -1,6 +1,6 @@
 # Secluva documentation
 
-This documentation explains how to build Secluva. The proposal is the requirements source. The React client is still a Vite starter. The Express server implements the API and the algorithms.
+This documentation explains how to build Secluva. The proposal is the requirements source. The React client covers sign-in, reporting, the staff queue and ticket actions, analytics, and admin screens. The Express server implements the API and the algorithms.
 
 ## Read the documentation
 
@@ -37,7 +37,7 @@ npm install
 npm run dev
 ```
 
-The API listens on port `3000` by default. Check `http://localhost:3000/api/health` for its status. The React client is still the Vite starter screen.
+The API listens on port `3000` by default. Check `http://localhost:3000/api/health` for its status. Run the client with `cd client && npm install && npm run dev` and open http://localhost:5173 (see [client/README.md](../client/README.md)).
 
 Set `DATABASE_URL` and `SESSION_SECRET` in `server/.env` (copy `.env.example`), run `npm run db:migrate`, and create the first admin with `ADMIN_EMAIL=... ADMIN_PASSWORD=... npm run admin:create`. See [API and module boundaries](./api-and-modules.md) for the routes.
 
@@ -45,7 +45,7 @@ Set `DATABASE_URL` and `SESSION_SECRET` in `server/.env` (copy `.env.example`), 
 
 ```text
 Secluva/
-├── client/                      # Vite starter
+├── client/                      # React app: shared/ and features/ (auth, reports, tickets, admin)
 ├── server/
 │   ├── src/
 │   │   ├── app.js, server.js
