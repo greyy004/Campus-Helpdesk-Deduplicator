@@ -7,7 +7,6 @@ The tree below marks current paths and future growth points. A future path is gu
 ```text
 Secluva/
 ├── docs/                                  # Current
-│   └── archive/                           # Current: schema-hardened-v5.sql (reference only)
 ├── client/                                # Current
 │   ├── package.json                       # Current
 │   ├── public/                            # Current

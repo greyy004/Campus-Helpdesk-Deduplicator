@@ -113,6 +113,6 @@ Append-only model data. The current value of a key is its newest row (`current_m
 
 ## What the database does not do
 
-The workflow service enforces: legal status steps, staff department scope, merge and reject targets, closing every active report, and who may record a verdict. The database does not stop other code from changing those columns directly, and it does not handle rare concurrent edge cases. The stricter version that enforced them with triggers is kept in `docs/archive/schema-hardened-v5.sql` for reference.
+The workflow service enforces: legal status steps, staff department scope, merge and reject targets, closing every active report, and who may record a verdict. The database does not stop other code from changing those columns directly, and it does not handle rare concurrent edge cases.
 
 Never delete tickets, reports, or departments. Retire departments and categories with `is_active = false`.

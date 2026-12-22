@@ -71,7 +71,6 @@ Secluva/
 │       ├── api.integration.test.js
 │       └── health.test.js
 └── docs/
-    └── archive/schema-hardened-v5.sql
 ```
 
 The Haversine distance example does not belong to the proposed issue matching system. Do not use geographic coordinates for duplicate detection.
