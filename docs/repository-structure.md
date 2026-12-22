@@ -7,15 +7,13 @@ The tree below marks current paths and future growth points. A future path is gu
 ```text
 Secluva/
 ├── docs/                                  # Current
+│   └── archive/                           # Current: schema-hardened-v5.sql (reference only)
 ├── client/                                # Current
 │   ├── package.json                       # Current
 │   ├── public/                            # Current
 │   └── src/                               # Current
 │       ├── main.jsx                       # Current: browser entry point
 │       ├── App.jsx                        # Current: Vite starter and app shell
-│       ├── App.css                        # Current
-│       ├── index.css                      # Current
-│       ├── assets/                        # Current
 │       ├── features/                      # Add with the first product screen
 │       │   ├── reports/                   # Add with report screens
 │       │   └── tickets/                   # Add with staff ticket screens
@@ -23,36 +21,40 @@ Secluva/
 └── server/                                # Current
     ├── package.json                       # Current
     ├── src/                               # Current
-    │   ├── app.js                         # Current: Express setup and route mounting
+    │   ├── app.js                         # Current: createApp() builds the app and mounts routes
     │   ├── server.js                      # Current: process startup
     │   ├── db/                            # Current
     │   │   ├── README.md                  # Current
-    │   │   ├── migrations/                # Current; keep applied paths unchanged
+    │   │   ├── migrations/001_schema.sql  # Current: the whole schema
     │   │   ├── migrate.js                 # Current
-    │   │   └── pool.js                    # Current
-    │   ├── modules/                       # Current: domain-owned query modules
-    │   │   ├── tenant/                    # Current
-    │   │   ├── user/                      # Current
-    │   │   ├── tenant-membership/          # Current
-    │   │   ├── department/                # Current
-    │   │   ├── category/                  # Current
-    │   │   ├── reports/                   # Add with report endpoints
-    │   │   └── tickets/                   # Add with ticket endpoints
-    │   ├── middleware/                    # Add for shared HTTP boundary concerns
-    │   └── algorithms/                    # Add when pure algorithms are implemented
-    │       ├── text/                      # Add with text processing
-    │       ├── similarity/                # Add with vector scoring
-    │       ├── clustering/                # Add with ticket assignment
-    │       ├── classification/            # Add with department prediction
-    │       └── priority/                  # Add with priority ranking
-    └── test/                              # Current: API and database tests
+    │   │   ├── pool.js                    # Current
+    │   │   ├── transaction.js             # Current: withTransaction helper
+    │   │   └── create-admin.js            # Current: creates the first admin
+    │   ├── modules/                       # Current: domain-owned code
+    │   │   ├── auth/                      # Current: password.js, token.js, auth.routes.js
+    │   │   ├── settings/, analytics/      # Current: *.routes.js
+    │   │   ├── user/                      # Current: user.model.js
+    │   │   ├── department/                # Current: department.model.js
+    │   │   ├── category/                  # Current: category.model.js
+    │   │   ├── reports/                   # Current: reports.model.js, reports.service.js, submit-report.service.js, reports.routes.js
+    │   │   ├── tickets/                   # Current: tickets.model.js, tickets.rules.js, tickets.service.js, tickets.routes.js
+    │   │   ├── evaluation/                # Current: evaluation.metrics.js, evaluation.model.js
+    │   │   └── model-state/               # Current: model-state.model.js
+    │   ├── middleware/                    # Current: auth.js, validate.js, http-error.js
+    │   └── algorithms/                    # Current: pure algorithms
+    │       ├── text/                      # Current: text.js
+    │       ├── similarity/                # Current: tfidf.js
+    │       ├── clustering/                # Current: leader.js
+    │       ├── classification/            # Current: naive-bayes.js
+    │       └── priority/                  # Current: priority.js
+    └── test/                              # Current: rules, workflow, and API tests
 ```
 
 Only entries marked `Add` are future paths. Keep the existing package roots, entry points, migrations, model files, and tests in place.
 
 ## Keep domain behavior together
 
-Use `server/src/modules/<domain>/` for code owned by one business area. The existing tenant, user, membership, department, and category model files already keep SQL queries with their domain.
+Use `server/src/modules/<domain>/` for code owned by one business area. The existing user, department, category, reports, tickets, evaluation, and model-state modules already keep SQL queries and rules with their domain.
 
 As a domain gains behavior, add only the files it needs. For example:
 
@@ -67,15 +69,15 @@ server/src/modules/reports/
 
 Routes connect the HTTP boundary to the domain. Controllers map request and response data. Validation middleware checks untrusted request data before calling a domain operation. Services coordinate multi-step behavior, transactions, and algorithms when needed. Models own parameterized SQL queries. A small operation does not need every file in this example.
 
-Put reusable HTTP concerns such as authentication, tenant resolution, authorization, and error handling in `server/src/middleware/` when they have real callers. A domain can keep its own validation middleware beside its routes. Do not repeat request validation in services or models. Keep database constraints for persisted invariants such as tenant relationships and uniqueness.
+Put reusable HTTP concerns such as authentication, authorization, and error handling in `server/src/middleware/` when they have real callers. A domain can keep its own validation middleware beside its routes. Do not repeat request validation in services or models. Keep database constraints for stored shape, uniqueness, and append-only history.
 
-Keep PostgreSQL connection and migration infrastructure in `server/src/db/`. Do not put runtime queries there. The migration runner records applied migration filenames and checksums, so do not move, rename, or edit migrations that have already run. Add a new numbered migration for each later schema change.
+Keep PostgreSQL connection and migration infrastructure in `server/src/db/`. Do not put runtime queries there. The migration runner records applied migration filenames, so do not edit `001_schema.sql` once it has run on a database you keep. Add a new numbered migration for each later schema change.
 
 ## Keep algorithms independent
 
 Put deterministic computation in `server/src/algorithms/` when implementation starts. Text normalization, vector scoring, clustering, classification, and priority calculations should not import Express, read environment variables, or query PostgreSQL.
 
-Domain services can call pure algorithms and store their results through domain models. Keep a multi-step operation, such as report assignment, in one transaction-owning service rather than spreading its behavior across route handlers and algorithms.
+Domain services can call pure algorithms and store their results through domain models. Keep a multi-step operation, such as report assignment or a staff decision, in one transaction-owning service rather than spreading its behavior across route handlers and algorithms.
 
 Create `server/src/jobs/` only if the product adds asynchronous work that needs its own lifecycle, retries, or scheduling. The current project has no job runner.
 

@@ -1,21 +1,31 @@
-export async function createDepartment(db, { tenantId, name, description = '' }) {
+// SQL for departments.
+
+// Inserts a department.
+export async function createDepartment(db, { name }) {
   const result = await db.query(
-    `INSERT INTO public.departments (tenant_id, name, description)
-     VALUES ($1, $2, $3)
-     RETURNING id, tenant_id, name, description, is_active, created_at`,
-    [tenantId, name, description],
+    `INSERT INTO public.departments (name)
+     VALUES ($1)
+     RETURNING id, name, is_active`,
+    [name],
   );
 
   return result.rows[0];
 }
 
-export async function listDepartments(db, tenantId) {
+// Finds a department by id.
+export async function findDepartment(db, id) {
   const result = await db.query(
-    `SELECT id, tenant_id, name, description, is_active
-     FROM public.departments
-     WHERE tenant_id = $1
-     ORDER BY name`,
-    [tenantId],
+    'SELECT id, name, is_active FROM public.departments WHERE id = $1',
+    [id],
+  );
+
+  return result.rows[0] ?? null;
+}
+
+// Lists all departments by name.
+export async function listDepartments(db) {
+  const result = await db.query(
+    'SELECT id, name, is_active FROM public.departments ORDER BY name',
   );
 
   return result.rows;

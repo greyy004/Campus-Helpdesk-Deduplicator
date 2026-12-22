@@ -1,3 +1,6 @@
+// Unused example: distance between two coordinates. Not part of duplicate detection.
+
+// Distance in metres between two latitude/longitude points.
 function haversineDistance(lat1, lon1, lat2, lon2) {
   const R = 6371000; // Earth radius in metres
 

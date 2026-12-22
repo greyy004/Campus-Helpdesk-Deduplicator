@@ -1,84 +1,36 @@
+// Applies the SQL files in db/migrations once each, in filename order.
+
 import 'dotenv/config';
-import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createDatabasePool } from './pool.js';
 
 const migrationDirectory = path.join(path.dirname(fileURLToPath(import.meta.url)), 'migrations');
-const migrationFilePattern = /^\d{3}_[a-z0-9_]+\.sql$/;
-const advisoryLockKeys = [1397046348, 1];
 
+// Runs every migration file not yet recorded in schema_migrations.
 export async function runMigrations(pool, directory = migrationDirectory) {
-  const client = await pool.connect();
-  let lockAcquired = false;
+  await pool.query(
+    'CREATE TABLE IF NOT EXISTS public.schema_migrations (version text PRIMARY KEY)',
+  );
 
-  try {
-    await client.query('SELECT pg_advisory_lock($1, $2)', advisoryLockKeys);
-    lockAcquired = true;
+  const applied = new Set(
+    (await pool.query('SELECT version FROM public.schema_migrations')).rows.map((r) => r.version),
+  );
+  const files = (await readdir(directory)).filter((file) => file.endsWith('.sql')).sort();
 
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS public.schema_migrations (
-        version text PRIMARY KEY,
-        checksum text NOT NULL,
-        applied_at timestamptz NOT NULL DEFAULT now()
-      )
-    `);
+  for (const file of files.filter((f) => !applied.has(f))) {
+    const client = await pool.connect();
 
-    const files = (await readdir(directory))
-      .filter((file) => file.endsWith('.sql'))
-      .sort();
-    const appliedVersions = await client.query(
-      'SELECT version FROM public.schema_migrations',
-    );
-    const migrationFiles = new Set(files);
-
-    for (const { version } of appliedVersions.rows) {
-      if (!migrationFiles.has(version)) {
-        throw new Error(`Applied migration file is missing: ${version}`);
-      }
-    }
-
-    for (const file of files) {
-      if (!migrationFilePattern.test(file)) {
-        throw new Error(`Invalid migration filename: ${file}`);
-      }
-
-      const sql = await readFile(path.join(directory, file), 'utf8');
-      const checksum = createHash('sha256').update(sql).digest('hex');
-      const existing = await client.query(
-        'SELECT checksum FROM public.schema_migrations WHERE version = $1',
-        [file],
-      );
-
-      if (existing.rowCount > 0) {
-        if (existing.rows[0].checksum !== checksum) {
-          throw new Error(`Applied migration was changed: ${file}`);
-        }
-
-        continue;
-      }
-
-      await client.query('BEGIN');
-
-      try {
-        await client.query(sql);
-        await client.query(
-          'INSERT INTO public.schema_migrations (version, checksum) VALUES ($1, $2)',
-          [file, checksum],
-        );
-        await client.query('COMMIT');
-        console.log(`Applied migration ${file}`);
-      } catch (error) {
-        await client.query('ROLLBACK');
-        throw error;
-      }
-    }
-  } finally {
     try {
-      if (lockAcquired) {
-        await client.query('SELECT pg_advisory_unlock($1, $2)', advisoryLockKeys);
-      }
+      await client.query('BEGIN');
+      await client.query(await readFile(path.join(directory, file), 'utf8'));
+      await client.query('INSERT INTO public.schema_migrations (version) VALUES ($1)', [file]);
+      await client.query('COMMIT');
+      console.log(`Applied migration ${file}`);
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
     } finally {
       client.release();
     }

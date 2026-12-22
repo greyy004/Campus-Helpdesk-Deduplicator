@@ -1,6 +1,6 @@
 # Database setup
 
-Secluva stores each institution's records in PostgreSQL. The schema uses global user accounts and tenant memberships. A membership owns the user's role and department in one institution.
+Secluva stores one campus's records in PostgreSQL 15 or later.
 
 ## Configure a local database
 
@@ -9,29 +9,23 @@ Secluva stores each institution's records in PostgreSQL. The schema uses global 
 3. Set `DATABASE_URL` to the local database connection URL.
 4. Run `npm run db:migrate` from the `server` directory.
 
-The migration command applies SQL files in `src/db/migrations` by filename order. It records each filename and SHA-256 checksum in `public.schema_migrations`. It rejects edits to a migration that has already run.
+The migration command (`migrate.js`, about 40 lines) runs each SQL file in `src/db/migrations` once, in filename order, each inside a transaction. It records applied filenames in `public.schema_migrations`. It does not check checksums or take locks, so run it from one place at a time.
 
-Migrations run inside transactions. A PostgreSQL advisory lock prevents two migration commands from changing the schema at the same time.
+The whole schema is `001_schema.sql`: 7 tables (`departments`, `categories`, `users`, `master_tickets`, `child_reports`, `ticket_events`, `model_state`) and 4 views. See [Data model](../../../docs/data-model.md).
 
-The migration files group schema changes by domain:
+**If you have an older development database** from the multi-tenant schema or the earlier migration runner, drop it and create a new one.
 
-- `001_identity_and_tenants.sql` creates tenant identity, accounts, memberships, departments, and categories.
-- `002_ticket_workflow.sql` creates Master Tickets, Child Reports, and ticket history.
-- `003_model_support.sql` creates model data and tenant audit records.
-- `004_updated_at_triggers.sql` updates timestamps on mutable records.
-- `005_platform_admins.sql` records platform-level administrator grants.
+## Where code lives
 
-## Database query modules
+- `migrate.js`, `pool.js`, `transaction.js` are the database infrastructure. `withTransaction(pool, fn)` runs `fn` in one transaction.
+- Queries live in `src/modules/<domain>/<domain>.model.js`. Pass a `pg.Pool` or `pg.PoolClient`, parameterize every value, and return rows.
+- The rules for changing tickets and reports live in `src/modules/tickets/tickets.service.js` and `tickets.rules.js`. Change ticket status, department, urgency, or a report's status and ticket only through that service, so every change has its `ticket_events` row.
 
-Keep runtime queries in `src/modules/<domain>/<domain>.model.js`. For example, tenant lookups belong in `src/modules/tenant/tenant.model.js`.
+The schema protects shape and history: foreign keys, CHECK constraints, unique emails, and append-only `ticket_events` and `model_state`. It does not stop code from changing a status directly. That is an accepted limit for this project.
 
-Pass a `pg.Pool` or `pg.PoolClient` to model functions. Parameterize query values. Keep request validation in route middleware. Model functions execute queries and return rows.
+## Tests
 
-PostgreSQL constraints protect stored state. Keep primary keys, foreign keys, tenant-scoped relationships, uniqueness, and allowed state or score ranges in the schema.
-
-## Test tenant constraints
-
-Set `TEST_DATABASE_URL` to a disposable PostgreSQL database before running `npm test`. The integration test applies pending migrations and rolls its test records back.
+`npm test` runs the rule tests. Set `TEST_DATABASE_URL` to a disposable PostgreSQL database to also run the workflow integration test. It applies the migration and adds its own uniquely named records.
 
 ```powershell
 $env:TEST_DATABASE_URL = "postgresql://secluva:replace_me@localhost:5432/secluva_test"
@@ -42,23 +36,10 @@ Do not point `TEST_DATABASE_URL` at a database with data you need.
 
 ## Migration rules
 
-- Add a new numbered SQL file for each schema change.
-- Do not edit an applied migration.
-- Keep tenant-owned records keyed by `tenant_id`.
-- Use composite foreign keys to ensure related records belong to the same tenant.
-- Add indexes for the query paths used by the API.
+- Add a new numbered SQL file for each schema change after `001`.
+- Do not edit an applied migration; the runner will not run it again.
 - Back up production data before applying a migration.
-- Treat applied migrations as permanent. Restore a backup to reverse a production migration.
-
-The migrations support PostgreSQL 15 or later. They do not enable Row-Level Security. Add Row-Level Security when the API sets tenant context within every database transaction.
-
-## Account and tenant model
-
-`users` stores a person's global login identity. `tenant_memberships` stores that person's tenant-specific role, department, and membership status. A person can join more than one institution without a separate password record for each one.
-
-`platform_admins` grants platform-level access independently of tenant roles. Its `user_id` references a global user. Delete the row to revoke the grant. `granted_by_user_id` may be null when an operator bootstraps the first platform administrator. The schema does not verify that the grantor has platform-admin access.
-
-Foreign keys such as `(tenant_id, master_ticket_id)` prevent a ticket in one tenant from referencing a report, department, or user membership in another tenant. The API must still check tenant authorization on every request.
+- Never delete tickets, reports, or departments. Retire departments and categories with `is_active = false`.
 
 ## Local credentials
 

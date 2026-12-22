@@ -7,12 +7,12 @@ Build the reporting and resolution workflow before optional analytics. Add and v
 ```mermaid
 flowchart TD
     P1["Phase 1: Requirements and design<br/>ER model and API boundaries"]
-    P2["Phase 2: Web foundation<br/>Authentication, tenant isolation, and reports"]
+    P2["Phase 2: Web foundation<br/>Authentication, roles, and reports"]
     P3["Phase 3: Ticket workflow<br/>Master Tickets, Child Reports, and staff actions"]
     P4["Phase 4: Text processing<br/>Normalization, stemming, and n-grams"]
     P5["Phase 5: Duplicate engine<br/>TF-IDF, cosine similarity, and clustering"]
     P6["Phase 6: Classification<br/>Department prediction, urgency, and priority"]
-    P7["Phase 7: Administration<br/>Configuration, analytics, and audit logs"]
+    P7["Phase 7: Administration<br/>Configuration, analytics, and evaluation"]
     P8["Phase 8: Evaluation<br/>Tests, metrics, and security review"]
     P9["Phase 9: Release<br/>Deployment, user guide, and final report"]
 
@@ -24,7 +24,7 @@ flowchart TD
 Deliverables:
 
 - Confirmed roles and permissions
-- Tenant isolation rules
+- Role and department scope rules
 - Database migrations
 - API route map
 - Use cases
@@ -38,7 +38,6 @@ Implement:
 - Migration runner
 - Authentication
 - Password hashing
-- Tenant resolution
 - Server-side authorization
 - Basic departments and categories
 - Report submission
@@ -46,8 +45,8 @@ Implement:
 Exit check:
 
 - A logged-in reporter can create a report.
-- The database stores one tenant, category, reporter, and report record.
-- A user cannot access another tenant's data.
+- The database stores one category, reporter, and report record.
+- A student cannot use staff actions.
 
 ## Phase 3: ticket management
 
@@ -59,7 +58,6 @@ Implement:
 - Department assignment
 - Comments
 - Staff queue
-- Follow and notification records
 
 Exit check:
 
@@ -86,7 +84,7 @@ Exit check:
 
 Implement:
 
-- Tenant-scoped vocabulary
+- Campus-wide vocabulary
 - Document frequency
 - TF-IDF vectors
 - Sparse cosine similarity
@@ -99,7 +97,7 @@ Exit check:
 - Exact duplicates receive a high score.
 - Paraphrases receive a tunable score.
 - Different categories do not become candidates.
-- Cross-tenant candidates are impossible.
+- Closed and merged tickets never become candidates.
 
 ## Phase 6: classification and ranking
 
@@ -124,8 +122,8 @@ Implement:
 - Candidate time windows
 - Stopword and urgency lexicons
 - Model version records
-- Tenant-scoped analytics
-- Audit records
+- Analytics
+- Precision and recall from staff verdicts
 
 ## Phase 8: testing and evaluation
 
@@ -133,7 +131,7 @@ Create:
 
 - Unit tests for every algorithm
 - Integration tests for report submission and assignment
-- Security tests for tenant and role isolation
+- Tests for role and department scope
 - Representative duplicate dataset
 - Department training and test data
 - Evaluation report
@@ -171,10 +169,10 @@ The project is complete when:
 
 - A reporter can submit and track an issue.
 - The system preserves each Child Report.
-- Duplicate assignment stays tenant-scoped.
-- Staff can confirm, reject, assign, update, and resolve tickets.
+- Duplicate assignment only considers open tickets of the same category.
+- Staff can grade, move, merge, assign, update, and close tickets.
 - Custom algorithms have unit tests.
 - Integration tests cover the main workflow.
-- Tenant isolation tests pass.
+- Role and department scope tests pass.
 - Evaluation metrics use separate test data.
 - Documentation explains assumptions and limitations.

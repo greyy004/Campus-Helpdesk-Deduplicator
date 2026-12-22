@@ -1,6 +1,6 @@
 # System architecture
 
-Secluva uses a React client, an Express.js API, a Node.js runtime, and PostgreSQL. The application uses shared infrastructure and tenant-scoped database records.
+Secluva serves a single campus. It uses a React client, an Express.js API, a Node.js runtime, and PostgreSQL.
 
 ## Logical architecture
 
@@ -11,60 +11,55 @@ flowchart TB
     Admin[Campus admin panel]
     API[Express.js API]
     Auth[Authentication and authorization]
-    Tenant[Tenant context]
-    Reports[Report service]
-    Tickets[Master Ticket service]
+    Reports[Reports service]
+    Workflow[Tickets workflow service]
     Text[Text processing]
     Similarity[TF-IDF and similarity]
     Cluster[Leader clustering]
     Classify[Department classifier]
     Priority[Priority ranking]
+    Eval[Evaluation]
     DB[(PostgreSQL)]
 
     Reporter --> API
     Staff --> API
     Admin --> API
     API --> Auth
-    Auth --> Tenant
-    Tenant --> Reports
-    Tenant --> Tickets
+    Auth --> Reports
+    Auth --> Workflow
     Reports --> Text
     Text --> Similarity
     Similarity --> Cluster
-    Cluster --> DB
     Reports --> Classify
-    Tickets --> Priority
+    Workflow --> Priority
     Reports --> DB
-    Tickets --> DB
+    Workflow --> DB
+    Cluster --> DB
     Classify --> DB
     Priority --> DB
+    Eval --> DB
 ```
 
 ## Application layers
 
 The client contains role-specific interfaces:
 
-- Student and faculty report submission
-- Reporter history and followed issues
+- Student and faculty report submission and history
 - Staff triage queue and ticket detail
 - Campus administration and analytics
 
-The API owns authentication, tenant context, authorization, validation, transactions, and algorithm orchestration.
+The API owns authentication, authorization, validation, and algorithm orchestration.
 
-The services own domain operations:
+Two services own the state changes:
 
-- Authentication
-- Tenant membership
-- Departments and categories
-- Child Report submission
-- Master Ticket management
-- Text processing
-- Duplicate assignment
-- Department classification
-- Priority ranking
-- Audit events
+- `reports.service` files a Child Report with the placement the algorithm chose.
+- `tickets.service` is the workflow service. It owns every rule about how tickets and reports change: status steps, department and urgency, moving a report, merging, closing, withdrawing, and staff verdicts.
 
-PostgreSQL stores all tenant-owned records and model versions. PostgreSQL does not replace the custom algorithm modules.
+PostgreSQL stores the records, model state, and the evaluation views. It protects history (events and model state are append-only) and shape (foreign keys and CHECK constraints). It does not replace the algorithm modules or the workflow service.
+
+## One owner per piece of state
+
+Each decision runs in one transaction in `tickets.service`: lock the ticket row, check the rules in `tickets.rules`, write the change, and insert the `ticket_events` row that records it. The service is the only code that changes ticket status, department, urgency, or a report's status and ticket. This is the accepted design for an academic project: the database does not stop other code from bypassing the service, so nothing else should write those columns.
 
 ## Request pipeline
 
@@ -78,62 +73,34 @@ sequenceDiagram
 
     C->>A: HTTPS JSON request
     A->>A: Parse and validate request
-    A->>Auth: Resolve tenant and user
-    Auth-->>A: Tenant and role
+    A->>Auth: Resolve user and role
+    Auth-->>A: User and role
     A->>S: Execute operation
-    S->>DB: Run tenant-scoped transaction
+    S->>DB: Run one transaction
     DB-->>S: Result
     S-->>A: Service result
     A-->>C: JSON response
 ```
 
-The backend must resolve tenant context from the route or session. It must not trust a client-supplied tenant identifier.
-
-## Multi-tenancy
-
-Use a shared application and shared database. Every tenant-owned table includes `tenant_id` or a verifiable relationship to a tenant-owned parent.
-
-```mermaid
-erDiagram
-    TENANT ||--o{ USER : contains
-    TENANT ||--o{ DEPARTMENT : contains
-    TENANT ||--o{ CATEGORY : contains
-    TENANT ||--o{ MASTER_TICKET : contains
-    TENANT ||--o{ CHILD_REPORT : contains
-    TENANT ||--o{ MODEL_VERSION : contains
-```
-
-Enforce tenant isolation at all of these boundaries:
-
-- Authentication session
-- Route tenant resolution
-- Authorization checks
-- SQL queries
-- Foreign-key relationships
-- Algorithm candidate selection
-- Analytics and exports
-
-PostgreSQL Row-Level Security is optional. The application must still set tenant context safely in every transaction.
+The user id comes from the authenticated session. Never accept a user id from the request body.
 
 ## Module ownership
-
-Keep mutable state under one clear owner.
 
 | Module | Owns |
 |---|---|
 | `auth` | Credentials, sessions or tokens, password hashing |
-| `tenancy` | Tenant resolution and membership |
-| `authorization` | Role and department permissions |
-| `reports` | Child Report creation and retrieval |
-| `tickets` | Master Ticket lifecycle and reassignment |
-| `text-processing` | Normalization, tokenization, n-grams |
-| `similarity` | TF-IDF vectors and cosine similarity |
-| `clustering` | Candidate assignment and centroid updates |
-| `classification` | Department training and inference |
-| `priority` | Priority calculation and ranking |
-| `audit` | Administrative and lifecycle events |
+| `user`, `department`, `category` | Accounts and lookup lists |
+| `reports` | Filing a Child Report with its placement |
+| `tickets` | Master Ticket lifecycle, staff decisions, and the event timeline |
+| `evaluation` | Precision and recall from staff verdicts |
+| `model-state` | Settings, vocabulary, and classifier weights |
+| `algorithms/text` | Normalization, tokenization, n-grams |
+| `algorithms/similarity` | TF-IDF vectors and cosine similarity |
+| `algorithms/clustering` | Candidate assignment and centroid updates |
+| `algorithms/classification` | Department training and inference |
+| `algorithms/priority` | Priority calculation and ranking |
 
-Keep text-processing functions pure. Let database services store and retrieve vectors, model versions, and tickets.
+Keep the algorithm functions pure. Services store and retrieve vectors, model state, and tickets.
 
 ## Deployment view
 

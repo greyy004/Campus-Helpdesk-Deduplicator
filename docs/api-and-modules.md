@@ -1,10 +1,10 @@
 # API and module boundaries
 
-This document defines the planned server structure. It is a reference for implementation and testing.
+This document defines the server structure and the HTTP API. The API is implemented and covered by an integration test that runs the whole report-to-ticket workflow.
 
-## Implemented foundation
+## Running the API
 
-The Express app responds to `GET /api/health` with:
+`GET /api/health` responds with:
 
 ```json
 {
@@ -13,72 +13,113 @@ The Express app responds to `GET /api/health` with:
 }
 ```
 
-Run the API from the `server` directory with `npm run dev`. Set `PORT` to change the default port.
+Run the API from the `server` directory with `npm run dev`. It needs `DATABASE_URL` and `SESSION_SECRET` (at least 32 characters) in `server/.env`, and a migrated database. Create the first admin with `ADMIN_EMAIL=... ADMIN_PASSWORD=... npm run admin:create`, because only an admin can create staff accounts. `PORT` changes the default port.
 
-See [Repository structure](./repository-structure.md) for the current tree, module ownership, and incremental growth guidance.
+`createApp({ pool, secret })` in `src/app.js` builds the app. Without a pool and secret only the health route is mounted.
 
-## Planned API groups
+## Authentication
 
-### Authentication
+Sign in with `POST /api/auth/login` and send `Authorization: Bearer <token>` on every other request. The token is an HMAC-signed value holding the user id and an 8-hour expiry. It is stateless, so logout only tells the client to drop it. The server loads the user from the database on each request and takes the user id only from the token, never from the request body.
 
-| Method | Route | Purpose |
+Roles: `student` and `faculty` use the report routes. `staff` and `admin` use the ticket and analytics routes. Department scope for staff is enforced in `tickets.service`. `admin` alone manages departments, categories, settings, and accounts.
+
+## Domain modules
+
+| Module | Public functions |
+|---|---|
+| `modules/reports/reports.service.js` | `fileReport(pool, report, placement)` |
+| `modules/tickets/tickets.service.js` | `addComment`, `changeTicketStatus`, `setTicketDepartment`, `setTicketUrgency`, `setReportStatus`, `withdrawReport`, `rejectReport`, `mergeTickets`, `recordVerdict` |
+| `modules/tickets/tickets.rules.js` | Pure rules: status transitions, staff scope, `WorkflowError` |
+| `modules/reports/submit-report.service.js` | `submitReport(pool, input)`: runs text, TF-IDF, clustering, classification, and urgency, then files the report |
+| `algorithms/*` | Pure text, similarity, clustering, classification, and priority functions |
+| `modules/evaluation/evaluation.model.js` | `placementMetrics`, `metricsBySimilarityBucket` |
+| `modules/model-state/model-state.model.js` | `saveModelState`, `currentModelState` |
+
+See [Repository structure](./repository-structure.md) for the tree and growth guidance.
+
+## Placement and verdicts
+
+`fileReport` takes the placement the assignment algorithm chose:
+
+| Placement | Meaning | Recorded |
 |---|---|---|
-| `POST` | `/api/auth/register` | Register a tenant member |
-| `POST` | `/api/auth/login` | Authenticate a user |
-| `POST` | `/api/auth/logout` | End the current session |
-| `GET` | `/api/auth/me` | Return the current user and tenant context |
+| `{ ticketId, similarityScore }` | Attached to an existing ticket | Score is stored |
+| `{}` | The algorithm opened a new ticket | No score |
+| `{ ticketId, manual: true }` | Staff chose the ticket | Not graded |
 
-### Tenant configuration
+`recordVerdict` grades a placement `right` or `wrong`. See [Algorithm design](./algorithms.md#evaluation).
 
-| Method | Route | Purpose |
-|---|---|---|
-| `GET` | `/api/:tenant/departments` | List departments |
-| `POST` | `/api/:tenant/departments` | Create a department |
-| `GET` | `/api/:tenant/categories` | List categories |
-| `POST` | `/api/:tenant/categories` | Create a category |
-| `PATCH` | `/api/:tenant/settings` | Update tenant settings |
+## Workflow errors
 
-The tenant slug is a workspace identifier. The server must also verify that the authenticated user belongs to the tenant.
+Every rule failure throws a `WorkflowError` with a `code`. Routes map codes to HTTP statuses:
 
-### Reports and duplicates
+| Code | HTTP |
+|---|---|
+| `forbidden` | 403 |
+| `not_found`, `unknown_user` | 404 |
+| `conflict`, `illegal_transition`, `ticket_not_open`, `no_change`, `not_graded` | 409 |
+| `bad_placement`, `bad_department`, `bad_urgency`, `bad_status`, `bad_verdict`, `wrong_category`, `wrong_ticket` | 400 |
 
-| Method | Route | Purpose |
-|---|---|---|
-| `POST` | `/api/:tenant/reports/suggestions` | Return duplicate suggestions |
-| `POST` | `/api/:tenant/reports` | Submit a Child Report |
-| `GET` | `/api/:tenant/reports/me` | List the reporter's reports |
-| `GET` | `/api/:tenant/reports/:reportId` | Return one report |
+## Routes
 
-The duplicate suggestion route is read-only. The submit route executes final assignment.
+All routes are under `/api`. Every route except health, register, and login needs a token.
+
+### Authentication and accounts
+
+| Method | Route | Who | Purpose |
+|---|---|---|---|
+| `POST` | `/auth/register` | anyone | Create a student or faculty account |
+| `POST` | `/auth/login` | anyone | Return a token and the user |
+| `POST` | `/auth/logout` | signed in | Client drops its token (204) |
+| `GET` | `/auth/me` | signed in | Return the current user |
+| `POST` | `/users` | admin | Create any account; staff need `departmentId` |
+
+### Configuration
+
+| Method | Route | Who | Purpose |
+|---|---|---|---|
+| `GET` | `/departments`, `/categories` | signed in | List |
+| `POST` | `/departments`, `/categories` | admin | Create |
+| `GET` | `/settings` | admin | Current settings |
+| `PATCH` | `/settings` | admin | Change `threshold`, `windowDays`, or `minDepartmentConfidence`; each change is a new `model_state` row |
+
+### Reports
+
+| Method | Route | Who | Purpose |
+|---|---|---|---|
+| `POST` | `/reports/suggestions` | signed in | Best matching open tickets for a draft; writes nothing |
+| `POST` | `/reports` | signed in | Submit a report; returns the report, its ticket, and the placement |
+| `GET` | `/reports/me` | signed in | The caller's reports |
+| `POST` | `/reports/:reportId/withdraw` | reporter, staff, admin | Withdraw a report |
+| `POST` | `/reports/:reportId/reject` | staff, admin | Move a report to `toTicketId` |
+| `POST` | `/reports/:reportId/verdict` | staff, admin | Grade the placement: `verdict` is `right` or `wrong` |
 
 ### Master Tickets
 
-| Method | Route | Purpose |
-|---|---|---|
-| `GET` | `/api/:tenant/tickets` | List prioritized Master Tickets |
-| `GET` | `/api/:tenant/tickets/:ticketId` | Return a Master Ticket and Child Reports |
-| `PATCH` | `/api/:tenant/tickets/:ticketId/department` | Assign a department |
-| `PATCH` | `/api/:tenant/tickets/:ticketId/status` | Change ticket status |
-| `POST` | `/api/:tenant/tickets/:ticketId/confirm-duplicate` | Confirm a grouping |
-| `POST` | `/api/:tenant/tickets/:ticketId/reject-duplicate` | Reject a grouping |
+| Method | Route | Who | Purpose |
+|---|---|---|---|
+| `GET` | `/tickets` | staff, admin | Prioritized queue; staff see their department's queue |
+| `GET` | `/tickets/:ticketId` | staff, admin | Ticket, its reports, and its events |
+| `PATCH` | `/tickets/:ticketId/department` | staff, admin | Body `departmentId` |
+| `PATCH` | `/tickets/:ticketId/urgency` | staff, admin | Body `urgency`: `normal`, `high`, `critical` |
+| `PATCH` | `/tickets/:ticketId/status` | staff, admin | Body `to`; closing closes active reports |
+| `POST` | `/tickets/:ticketId/merge` | staff, admin | Body `targetTicketId` |
+| `POST` | `/tickets/:ticketId/comments` | staff, admin, or a reporter on that ticket | Body `body`, optional `reportId` |
 
-Staff routes must check both tenant membership and department scope.
+### Analytics
 
-### Following and analytics
+| Method | Route | Who | Purpose |
+|---|---|---|---|
+| `GET` | `/analytics/placement` | staff, admin | Precision, recall, F1, and counts |
+| `GET` | `/analytics/thresholds` | staff, admin | Precision by similarity bucket |
 
-| Method | Route | Purpose |
-|---|---|---|
-| `POST` | `/api/:tenant/tickets/:ticketId/follow` | Follow a Master Ticket |
-| `DELETE` | `/api/:tenant/tickets/:ticketId/follow` | Stop following a Master Ticket |
-| `GET` | `/api/:tenant/analytics` | Return tenant-scoped analytics |
+Following tickets is not implemented; there is no follow table.
 
 ## Request validation
 
 Validate these fields at the API boundary:
 
-- Authentication
-- Tenant slug
-- Request role
+- Authentication and role
 - Category identifier
 - Report title and description
 - Status transitions
@@ -86,44 +127,23 @@ Validate these fields at the API boundary:
 - Pagination values
 - Configuration ranges
 
-Return 400 responses for invalid input. Return 401 for missing authentication. Return 403 for tenant or department authorization failures. Return 404 for inaccessible records.
-
-The API must parameterize SQL queries. It must not echo sensitive database errors.
+Return 400 for invalid input, 401 for missing or bad tokens, 403 for role or department failures, 404 for missing records, and 409 for state conflicts or duplicates. Validation helpers are in `middleware/validate.js`. `middleware/http-error.js` maps `WorkflowError` codes and PostgreSQL constraint errors to these statuses and hides any other error behind a generic 500.
 
 ## Transaction boundary
 
-The report submission operation must run in one database transaction.
-
-```mermaid
-sequenceDiagram
-    participant API as Express API
-    participant Clustering as Clustering service
-    participant DB as PostgreSQL
-
-    API->>DB: Begin transaction
-    API->>DB: Lock or retrieve eligible tickets
-    API->>Clustering: Assign report vector
-    Clustering-->>API: Existing or new ticket
-    API->>DB: Create or update ticket
-    API->>DB: Create Child Report
-    API->>DB: Create audit or model evidence
-    API->>DB: Commit
-```
-
-If model processing fails, return a clear service error. Do not silently create or lose a report. Allow staff to perform manual assignment.
+Report submission runs in one transaction: the assignment result, the ticket (new or locked existing one), and the Child Report are written together. If model processing fails, return a clear service error and let staff assign the report by hand (`manual: true`).
 
 ## Module contracts
 
-Keep each module responsible for one domain operation.
-
 | Module | Public behavior |
 |---|---|
-| `text-processing` | Accept text and return normalized features |
-| `tfidf` | Accept documents and model statistics and return sparse vectors |
-| `clustering` | Accept a report vector and eligible tickets and return an assignment |
-| `classification` | Accept normalized text and return department scores |
-| `priority` | Accept ticket signals and return a score and contributors |
-| `reports` | Validate and persist Child Reports |
-| `tickets` | Manage Master Ticket lifecycle and staff actions |
+| `algorithms/text` | Accept text and return normalized features |
+| `algorithms/similarity` | Accept documents and model statistics and return sparse vectors |
+| `algorithms/clustering` | Accept a report vector and eligible tickets and return an assignment |
+| `algorithms/classification` | Accept normalized text and return department scores |
+| `algorithms/priority` | Accept ticket signals and return a score and contributors |
+| `reports` | File Child Reports with their placement |
+| `tickets` | Apply staff decisions and record the timeline |
+| `evaluation` | Compute precision and recall |
 
 Pure algorithm functions must not read environment variables or query the database.

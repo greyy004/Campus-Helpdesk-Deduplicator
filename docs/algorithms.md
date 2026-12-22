@@ -1,6 +1,29 @@
 # Algorithm design
 
-The project implements the core algorithms in-house. These modules must be deterministic, tenant-scoped, and tested separately.
+The project implements the core algorithms in-house. These modules are deterministic and tested separately.
+
+## Where the code is
+
+| Step | File |
+|---|---|
+| Normalize, stem, n-grams | `server/src/algorithms/text/text.js` |
+| TF-IDF and cosine similarity | `server/src/algorithms/similarity/tfidf.js` |
+| Leader clustering and centroids | `server/src/algorithms/clustering/leader.js` |
+| Naive Bayes department suggestion | `server/src/algorithms/classification/naive-bayes.js` |
+| Urgency and priority ranking | `server/src/algorithms/priority/priority.js` |
+| Submit pipeline that joins them | `server/src/modules/reports/submit-report.service.js` |
+
+The algorithm files are pure. Their models are plain JSON, stored in `model_state`: `tfidf` is `{ docCount, df }`, `classifier` is the Naive Bayes model, and `settings` holds `threshold`, `windowDays`, `minDepartmentConfidence`, and `urgencyLexicon`.
+
+## Implemented behavior and choices
+
+- **Features** are words (`w:`), word bigrams (`b:`), and character trigrams (`c:`) in one vocabulary. English only. The stemmer is an ordered suffix list, so some stems are uneven (`running` becomes `runn`). It is applied the same way to training data and new reports.
+- **Incremental IDF policy:** every submitted report adds its features to the `tfidf` statistics (a new `model_state` row). Existing ticket centroids are not recomputed when IDF drifts; use `centroidOf` to rebuild them after retraining.
+- **Threshold:** the default is 0.65. A close paraphrase of a short report scored about 0.58 to 0.65 in the tests, so expect to tune it with `metricsBySimilarityBucket`.
+- **Department suggestion** is stored on the report only when the top probability reaches `minDepartmentConfidence` (default 0.5). Class labels are department ids.
+- **Priority recency `d`** is the half-life decay of time since the last active report (72 hours), so a quiet ticket drops. Velocity `r` is reports per day since the ticket opened, capped at 3 per day. Defaults: `wu=0.4, wg=0.4, wr=0.2`, `alpha=0.5, beta=0.5`, critical floor 80.
+- **Urgency** is the strongest matching lexicon term (prefix match on stemmed tokens), or the default level. Staff urgency overrides keywords.
+
 
 ## Processing pipeline
 
@@ -37,7 +60,7 @@ The normalization pipeline is:
 1. Convert Unicode and lowercase text.
 2. Normalize punctuation and whitespace.
 3. Split the text into tokens.
-4. Remove tenant-configured stopwords.
+4. Remove configured stopwords.
 5. Apply ordered suffix rules.
 6. Generate word n-grams.
 7. Generate character n-grams.
@@ -85,19 +108,19 @@ dot(a,b) / (magnitude(a) * magnitude(b))
 
 Return zero if either vector has zero magnitude.
 
-Use tenant-scoped vocabulary and a model version. Rebuild or incrementally update IDF statistics under a documented policy. Do not compare vectors generated from incompatible model versions.
+Use one campus-wide vocabulary and a model version, stored in `model_state`. Rebuild or incrementally update IDF statistics under a documented policy. Do not compare vectors generated from incompatible model versions.
 
 ## Candidate eligibility
 
 A Master Ticket is eligible only when all of these conditions pass:
 
-- It belongs to the active tenant.
+- It is open or in progress.
 - It is active and not closed beyond the configured retention period.
 - It uses a compatible category.
 - It uses a compatible campus or department scope.
 - It falls inside the configured temporal window.
 
-Candidate filtering reduces the similarity work and prevents cross-tenant comparisons.
+Candidate filtering reduces the similarity work and avoids comparing against closed tickets.
 
 ## Incremental clustering
 
@@ -129,9 +152,9 @@ Use this centroid update:
 newCentroid = (oldCount * oldCentroid + reportVector) / (oldCount + 1)
 ```
 
-The configured tenant threshold controls automatic assignment. An initial value such as 0.65 can support experiments. Tune the value using labeled validation data.
+The configured threshold controls automatic assignment. An initial value such as 0.65 can support experiments. Tune the value using labeled validation data.
 
-Before assignment, also check staff separation decisions. Staff may confirm or reject a grouping.
+Staff grade each grouping with a verdict, `right` or `wrong`. Wrong verdicts and the stored similarity scores support threshold tuning (see Evaluation).
 
 ## Department classification
 
@@ -147,7 +170,6 @@ Each department has prior and feature probabilities. Laplace smoothing prevents 
 
 Training records contain:
 
-- Tenant or institution scope
 - Normalized report text
 - Confirmed department
 - Optional urgency label
@@ -156,7 +178,7 @@ Mark seeded examples separately from real institutional data.
 
 ## Urgency detection
 
-The first implementation can use a tenant-configured urgency lexicon.
+The first implementation can use a configured urgency lexicon.
 
 Assign stronger urgency scores to terms that indicate immediate or severe impact. Staff-confirmed urgency takes precedence over suggested urgency.
 
@@ -187,13 +209,37 @@ Use weights where `wu + wg + wr = 1` and `alpha + beta = 1`.
 
 Apply a minimum priority floor to staff-confirmed critical tickets. Exclude resolved and closed tickets from the active queue.
 
+## Evaluation
+
+Duplicate-detection quality comes from staff verdicts, not from where staff later move or merge reports. Each Child Report records how the algorithm placed it:
+
+- Attached to an existing ticket: `similarity_score` is set.
+- Opened a new ticket: `similarity_score` is empty.
+
+Staff grade a placement with a verdict event, `right` or `wrong`. The latest verdict wins.
+
+| Placement | Verdict `right` | Verdict `wrong` |
+|---|---|---|
+| Attached (score set) | True positive | False positive |
+| New ticket (no score) | True negative | False negative (it was a duplicate) |
+
+```text
+precision = TP / (TP + FP)
+recall    = TP / (TP + FN)
+F1        = 2 * precision * recall / (precision + recall)
+```
+
+Only graded reports count. A ratio with no denominator is reported as not computable, not as 0. Withdrawn reports and manual placements are not graded.
+
+The `child_review` view computes the outcome of every report. `evaluation.model.js` returns the counts and ratios, and `metricsBySimilarityBucket` groups attached reports by score so the threshold can be tuned: pick the lowest threshold whose bucket precision stays acceptable.
+
 ## Model version safety
 
 ```mermaid
 stateDiagram-v2
     [*] --> Training
     Training --> Validated: Pass evaluation thresholds
-    Validated --> Active: Publish for tenant
+    Validated --> Active: Publish
     Active --> Replaced: New model accepted
     Replaced --> [*]
 ```

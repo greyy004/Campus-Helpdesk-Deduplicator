@@ -1,26 +1,21 @@
-export async function createCategory(
-  db,
-  { tenantId, name, defaultDepartmentId = null, description = '' },
-) {
+// SQL for categories.
+
+// Inserts a category.
+export async function createCategory(db, { name }) {
   const result = await db.query(
-    `INSERT INTO public.categories (
-       tenant_id, name, default_department_id, description
-     )
-     VALUES ($1, $2, $3, $4)
-     RETURNING id, tenant_id, name, default_department_id, description, is_active, created_at`,
-    [tenantId, name, defaultDepartmentId, description],
+    `INSERT INTO public.categories (name)
+     VALUES ($1)
+     RETURNING id, name, is_active`,
+    [name],
   );
 
   return result.rows[0];
 }
 
-export async function listCategories(db, tenantId) {
+// Lists all categories by name.
+export async function listCategories(db) {
   const result = await db.query(
-    `SELECT id, tenant_id, name, default_department_id, description, is_active
-     FROM public.categories
-     WHERE tenant_id = $1
-     ORDER BY name`,
-    [tenantId],
+    'SELECT id, name, is_active FROM public.categories ORDER BY name',
   );
 
   return result.rows;
