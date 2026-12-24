@@ -21,6 +21,13 @@ test('keyword urgency takes the strongest term and reports its source', () => {
   expect(keywordUrgency(tokenize('please fix the printer')).source).toBe('default');
 });
 
+test('short keys match whole words and harm words are included', () => {
+  expect(keywordUrgency(tokenize('The firewall blocks a site')).source).toBe('default');
+  expect(keywordUrgency(tokenize('Gasket worn on the lab tap')).source).toBe('default');
+  expect(keywordUrgency(tokenize('Slippery floor near the canteen')).score).toBeGreaterThanOrEqual(0.7);
+  expect(keywordUrgency(tokenize('Student fainted in the lecture hall')).score).toBeGreaterThanOrEqual(0.7);
+});
+
 test('staff urgency beats keyword urgency', () => {
   expect(effectiveUrgency({ staffUrgency: 'normal', maxReportUrgency: 0.9 })).toEqual({ value: 0.2, source: 'staff' });
   expect(effectiveUrgency({ staffUrgency: null, maxReportUrgency: 0.9 }).source).toBe('keywords');

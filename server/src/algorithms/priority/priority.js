@@ -1,10 +1,16 @@
 // Urgency detection and priority ranking.
 
-// Urgency words (stemmed prefixes) and their strength.
+// Urgency words and their strength. Keys are stems; keys of 4 letters or fewer match a whole word.
+// Words about harm to people or property count most; everyday words like "today" are left out.
 export const DEFAULT_URGENCY_LEXICON = {
-  fire: 1, smoke: 1, flood: 1, flooding: 1, electric: 0.9, shock: 0.9, injur: 0.9,
-  danger: 0.8, emergency: 1, gas: 0.8, leak: 0.7, urgent: 0.7, immediately: 0.7,
-  broken: 0.4, outage: 0.6, down: 0.4, stuck: 0.4, exam: 0.6, deadline: 0.5,
+  fire: 1, smoke: 1, flood: 1, emergency: 1, unconscious: 1,
+  electric: 0.9, shock: 0.9, injur: 0.9, spark: 0.9, collaps: 0.9, bleed: 0.9, poison: 0.9,
+  danger: 0.8, gas: 0.8, unsafe: 0.8, slippery: 0.8, hazard: 0.8, faint: 0.8, hurt: 0.8,
+  trapp: 0.8, trap: 0.8, vomit: 0.8, allerg: 0.8,
+  leak: 0.7, tomorrow: 0.7,
+  outage: 0.6, exam: 0.6,
+  urgent: 0.5, immediately: 0.5, deadline: 0.5,
+  broken: 0.4, down: 0.4, stuck: 0.4,
 };
 
 // Numeric value of each staff urgency level.
@@ -23,14 +29,14 @@ export const DEFAULTS = {
 
 const HOUR_MS = 60 * 60 * 1000;
 
-// Strongest matching urgency word in the tokens.
+// Strongest matching urgency word in the tokens; short keys must equal the token.
 export function keywordUrgency(tokens, lexicon = DEFAULT_URGENCY_LEXICON) {
   let score = 0;
   const terms = [];
 
   for (const token of tokens) {
     for (const [key, value] of Object.entries(lexicon)) {
-      if (token === key || token.startsWith(key)) {
+      if (token === key || (key.length > 4 && token.startsWith(key))) {
         terms.push(key);
         score = Math.max(score, value);
       }

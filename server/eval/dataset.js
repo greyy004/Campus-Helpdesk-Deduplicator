@@ -132,6 +132,15 @@ export const INCIDENTS = [
   { id: 's20', category: 'academic', department: 'Examination', reports: [['Name spelled wrong on marksheet', 'My name is spelled incorrectly on the provisional marksheet.']] },
   { id: 's21', category: 'academic', department: 'Examination', reports: [['Exam hall seating plan missing', 'The seating plan for the entrance exam was not posted at the hall.']] },
   { id: 's22', category: 'academic', department: 'Examination', reports: [['Backlog exam application', 'How do I apply for the backlog examination this semester?']] },
+  // Non-urgent reports that use alarming words in an everyday sense; they test false alarms.
+  { id: 'n01', category: 'building', department: 'Facilities', reports: [['Fire safety poster is torn', 'The fire safety poster in the main corridor is torn and needs replacing.']] },
+  { id: 'n02', category: 'building', department: 'Facilities', reports: [['Fire drill schedule question', 'When is the next fire drill for the science block this semester?']] },
+  { id: 'n03', category: 'academic', department: 'Library', reports: [['Urgent request for library book', 'Please reserve the algorithms textbook for me, I need it next week for my project.']] },
+  { id: 'n04', category: 'building', department: 'Facilities', reports: [['Gasket worn on lab tap', 'The rubber gasket on the chemistry lab tap is worn and needs a replacement.']] },
+  { id: 'n05', category: 'network', department: 'IT', reports: [['Firewall blocks research site', 'The campus firewall blocks a journal website I need for my research.']] },
+  { id: 'n06', category: 'academic', department: 'Examination', reports: [['Sick leave form link broken', 'The link to download the sick leave form on the portal does not open.']] },
+  { id: 'n07', category: 'hostel', department: 'Hostel', reports: [['Electricity bill query', 'Why is the electricity bill in the hostel higher than last month?']] },
+  { id: 'n08', category: 'academic', department: 'Library', reports: [['Seminar room booking for today', 'Can the library seminar room be booked for today afternoon for a study group?']] },
 ];
 
 // Flattens the incidents into reports in a fixed pseudo-random arrival order.

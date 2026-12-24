@@ -22,7 +22,7 @@ The algorithm files are pure. Their models are plain JSON, stored in `model_stat
 - **Threshold:** the default is 0.3, chosen from the threshold sweep in [evaluation-results.md](./evaluation-results.md): 0.65 attached almost nothing (recall under 10%) because paraphrases of short reports score about 0.3 to 0.6. Re-tune it with `metricsBySimilarityBucket` on real verdicts.
 - **Department suggestion** is stored on the report only when the top probability reaches `minDepartmentConfidence` (default 0.5). Class labels are department ids.
 - **Priority recency `d`** is the half-life decay of time since the last active report (72 hours), so a quiet ticket drops. Velocity `r` is reports per day since the ticket opened, capped at 3 per day. Defaults: `wu=0.4, wg=0.4, wr=0.2`, `alpha=0.5, beta=0.5`, critical floor 80.
-- **Urgency** is the strongest matching lexicon term (prefix match on stemmed tokens), or the default level. Staff urgency overrides keywords.
+- **Urgency** is the strongest matching lexicon term, or the default level. Keys are stems; keys of 4 letters or fewer must equal the token, longer keys match by prefix. The list centres on harm to people and property; see [evaluation-results.md](./evaluation-results.md#urgency-keywords). Staff urgency overrides keywords.
 
 
 ## Processing pipeline
