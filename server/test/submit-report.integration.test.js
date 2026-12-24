@@ -36,7 +36,7 @@ databaseTest('submitReport groups duplicates, suggests a department and scores u
     const admin = await createUser(pool, {
       email: `a-${tag}@example.invalid`, passwordHash: 'x', displayName: 'a', role: 'admin',
     });
-    // A paraphrase scores about 0.6, so lower the threshold below the 0.65 default.
+    // A paraphrase scores about 0.6, so use a stricter threshold than the 0.3 default.
     await saveModelState(pool, { key: 'settings', data: { threshold: 0.5 }, createdByUserId: admin.id });
 
     // Train a tiny classifier: labels are department ids.

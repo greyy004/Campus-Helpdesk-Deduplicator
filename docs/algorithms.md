@@ -19,7 +19,7 @@ The algorithm files are pure. Their models are plain JSON, stored in `model_stat
 
 - **Features** are words (`w:`), word bigrams (`b:`), and character trigrams (`c:`) in one vocabulary. English only. The stemmer is an ordered suffix list, so some stems are uneven (`running` becomes `runn`). It is applied the same way to training data and new reports.
 - **Incremental IDF policy:** every submitted report adds its features to the `tfidf` statistics (a new `model_state` row). Existing ticket centroids are not recomputed when IDF drifts; use `centroidOf` to rebuild them after retraining.
-- **Threshold:** the default is 0.65. A close paraphrase of a short report scored about 0.58 to 0.65 in the tests, so expect to tune it with `metricsBySimilarityBucket`.
+- **Threshold:** the default is 0.3, chosen from the threshold sweep in [evaluation-results.md](./evaluation-results.md): 0.65 attached almost nothing (recall under 10%) because paraphrases of short reports score about 0.3 to 0.6. Re-tune it with `metricsBySimilarityBucket` on real verdicts.
 - **Department suggestion** is stored on the report only when the top probability reaches `minDepartmentConfidence` (default 0.5). Class labels are department ids.
 - **Priority recency `d`** is the half-life decay of time since the last active report (72 hours), so a quiet ticket drops. Velocity `r` is reports per day since the ticket opened, capped at 3 per day. Defaults: `wu=0.4, wg=0.4, wr=0.2`, `alpha=0.5, beta=0.5`, critical floor 80.
 - **Urgency** is the strongest matching lexicon term (prefix match on stemmed tokens), or the default level. Staff urgency overrides keywords.
@@ -152,7 +152,7 @@ Use this centroid update:
 newCentroid = (oldCount * oldCentroid + reportVector) / (oldCount + 1)
 ```
 
-The configured threshold controls automatic assignment. An initial value such as 0.65 can support experiments. Tune the value using labeled validation data.
+The configured threshold controls automatic assignment. The default of 0.3 comes from the sweep in [evaluation-results.md](./evaluation-results.md). Re-tune it using labeled validation data.
 
 Staff grade each grouping with a verdict, `right` or `wrong`. Wrong verdicts and the stored similarity scores support threshold tuning (see Evaluation).
 

@@ -48,6 +48,7 @@ Secluva/
     │       ├── clustering/                # Current: leader.js
     │       ├── classification/            # Current: naive-bayes.js
     │       └── priority/                  # Current: priority.js
+    ├── eval/                              # Current: dataset and `npm run eval` experiments
     └── test/                              # Current: rules, workflow, and API tests
 ```
 

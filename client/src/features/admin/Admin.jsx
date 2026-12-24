@@ -58,7 +58,7 @@ function Settings() {
     <form className="card" onSubmit={save}>
       <h3>Algorithm settings</h3>
       <Field label="Similarity threshold (0–1)">
-        <input type="number" step="0.01" min="0" max="1" value={value('threshold', 0.65)} onChange={set('threshold')} />
+        <input type="number" step="0.01" min="0" max="1" value={value('threshold', 0.3)} onChange={set('threshold')} />
       </Field>
       <Field label="Ticket window (days)">
         <input type="number" min="1" max="365" value={value('windowDays', 30)} onChange={set('windowDays')} />

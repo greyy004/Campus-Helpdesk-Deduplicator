@@ -10,6 +10,7 @@ This documentation explains how to build Secluva. The proposal is the requiremen
 - [Data model](./data-model.md) defines the 8 tables, 5 views, and evaluation data.
 - [Database setup](../server/src/db/README.md) explains how to configure PostgreSQL and apply migrations.
 - [Algorithm design](./algorithms.md) explains text processing, duplicate detection, classification, and priority ranking.
+- [Evaluation results](./evaluation-results.md) reports precision, recall, the threshold sweep, and feature ablations on a hand-written dataset. Rerun with `npm run eval` in `server/`.
 - [Implementation plan](./implementation-plan.md) provides phases, deliverables, and validation work.
 - [API and module boundaries](./api-and-modules.md) defines planned routes and module responsibilities.
 

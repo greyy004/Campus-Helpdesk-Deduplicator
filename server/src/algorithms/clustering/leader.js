@@ -4,7 +4,7 @@ import { cosineSimilarity } from '../similarity/tfidf.js';
 
 // Default threshold and time window.
 export const DEFAULTS = {
-  threshold: 0.65,
+  threshold: 0.3,
   windowDays: 30,
 };
 
