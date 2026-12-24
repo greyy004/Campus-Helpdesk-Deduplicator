@@ -29,21 +29,21 @@ export const DEFAULTS = {
 
 const HOUR_MS = 60 * 60 * 1000;
 
-// Strongest matching urgency word in the tokens; short keys must equal the token.
+// Urgency from the matched words: 1 - product of (1 - strength), so weak words add up.
+// Short keys must equal the token.
 export function keywordUrgency(tokens, lexicon = DEFAULT_URGENCY_LEXICON) {
-  let score = 0;
-  const terms = [];
+  const matched = new Set();
 
   for (const token of tokens) {
-    for (const [key, value] of Object.entries(lexicon)) {
-      if (token === key || (key.length > 4 && token.startsWith(key))) {
-        terms.push(key);
-        score = Math.max(score, value);
-      }
+    for (const key of Object.keys(lexicon)) {
+      if (token === key || (key.length > 4 && token.startsWith(key))) matched.add(key);
     }
   }
 
-  return { score, terms: [...new Set(terms)], source: terms.length > 0 ? 'keywords' : 'default' };
+  const terms = [...matched];
+  const score = 1 - terms.reduce((rest, key) => rest * (1 - lexicon[key]), 1);
+
+  return { score, terms, source: terms.length > 0 ? 'keywords' : 'default' };
 }
 
 // Staff urgency if set, otherwise the strongest report urgency.

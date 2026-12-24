@@ -75,12 +75,13 @@ Naive Bayes, five-fold cross validation over all 96 reports, compared with alway
 
 ## Urgency keywords
 
-A report counts as flagged when its keyword urgency is at least 0.7, compared with the 12 reports hand-labelled urgent. The current list centres on harm to people and property, writes keys as stems, and matches whole words for keys of 4 letters or fewer. The previous list matched every key by prefix.
+A report counts as flagged when its keyword urgency is at least 0.7, compared with the 12 reports hand-labelled urgent. The current list centres on harm to people and property, writes keys as stems, and matches whole words for keys of 4 letters or fewer. Matched words are combined as 1 minus the product of 1 minus each strength, so two weak words can flag a report. The previous list matched every key by prefix.
 
 | List | Precision | Recall | F1 |
 |---|---|---|---|
-| Current | 66.7% | 66.7% | 66.7% |
-| Previous | 53.8% | 58.3% | 56.0% |
+| Current (words combined) | 69.2% | 75.0% | 72.0% |
+| Same words, strongest only | 66.7% | 66.7% | 66.7% |
+| Previous list | 53.8% | 58.3% | 56.0% |
 
 The dataset now includes 8 non-urgent reports that use alarming words in an everyday sense, such as a torn fire safety poster. Single keywords in an administrative sense ("fire drill schedule", "electricity bill") are still false alarms, and harm described without a keyword ("Bad food quality ... fell sick") is still missed. Negation is not handled.
 

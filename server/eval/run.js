@@ -137,6 +137,7 @@ const variants = [
 ].map(([name, options]) => ({ name, at: simulate(options), best: sweep(options).best }));
 const department = departmentExperiment();
 const urgency = urgencyExperiment((tokens) => keywordUrgency(tokens, DEFAULT_URGENCY_LEXICON).score);
+const urgencyMax = urgencyExperiment((tokens) => Math.max(0, ...keywordUrgency(tokens, DEFAULT_URGENCY_LEXICON).terms.map((k) => DEFAULT_URGENCY_LEXICON[k])));
 const urgencyBefore = urgencyExperiment(previousUrgency);
 const incidents = new Set(reports.map((r) => r.incidentId)).size;
 const incidentSizes = Object.values(reports.reduce((acc, r) => ({ ...acc, [r.incidentId]: (acc[r.incidentId] ?? 0) + 1 }), {}));
@@ -191,9 +192,9 @@ ${table(['Naive Bayes accuracy', 'Majority baseline', 'Suggested at confidence 0
 
 ## Urgency keywords
 
-A report counts as flagged when its keyword urgency is at least 0.7, compared with the ${reports.filter((r) => r.urgent).length} reports hand-labelled urgent. The current list centres on harm to people and property, writes keys as stems, and matches whole words for keys of 4 letters or fewer. The previous list matched every key by prefix.
+A report counts as flagged when its keyword urgency is at least 0.7, compared with the ${reports.filter((r) => r.urgent).length} reports hand-labelled urgent. The current list centres on harm to people and property, writes keys as stems, and matches whole words for keys of 4 letters or fewer. Matched words are combined as 1 minus the product of 1 minus each strength, so two weak words can flag a report. The previous list matched every key by prefix.
 
-${table(['List', 'Precision', 'Recall', 'F1'], [['Current', pct(urgency.precision), pct(urgency.recall), pct(urgency.f1)], ['Previous', pct(urgencyBefore.precision), pct(urgencyBefore.recall), pct(urgencyBefore.f1)]])}
+${table(['List', 'Precision', 'Recall', 'F1'], [['Current (words combined)', pct(urgency.precision), pct(urgency.recall), pct(urgency.f1)], ['Same words, strongest only', pct(urgencyMax.precision), pct(urgencyMax.recall), pct(urgencyMax.f1)], ['Previous list', pct(urgencyBefore.precision), pct(urgencyBefore.recall), pct(urgencyBefore.f1)]])}
 
 The dataset now includes 8 non-urgent reports that use alarming words in an everyday sense, such as a torn fire safety poster. Single keywords in an administrative sense ("fire drill schedule", "electricity bill") are still false alarms, and harm described without a keyword ("Bad food quality ... fell sick") is still missed. Negation is not handled.
 

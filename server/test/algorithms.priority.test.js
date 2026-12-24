@@ -13,7 +13,7 @@ const ticket = (id, over = {}) => ({
   max_urgency: 0, staff_urgency: null, ...over,
 });
 
-test('keyword urgency takes the strongest term and reports its source', () => {
+test('keyword urgency combines matched terms and reports its source', () => {
   const hit = keywordUrgency(tokenize('Smoke and a gas leak in the lab'));
   expect(hit.score).toBe(1);
   expect(hit.source).toBe('keywords');
@@ -26,6 +26,13 @@ test('short keys match whole words and harm words are included', () => {
   expect(keywordUrgency(tokenize('Gasket worn on the lab tap')).source).toBe('default');
   expect(keywordUrgency(tokenize('Slippery floor near the canteen')).score).toBeGreaterThanOrEqual(0.7);
   expect(keywordUrgency(tokenize('Student fainted in the lecture hall')).score).toBeGreaterThanOrEqual(0.7);
+});
+
+test('weak urgency words add up but never pass 1', () => {
+  const weak = keywordUrgency(tokenize('The lift is stuck, please fix it urgently')).score;
+  expect(keywordUrgency(tokenize('The lift is stuck')).score).toBeLessThan(0.7);
+  expect(weak).toBeGreaterThanOrEqual(0.7);
+  expect(keywordUrgency(tokenize('fire smoke flood emergency')).score).toBeLessThanOrEqual(1);
 });
 
 test('staff urgency beats keyword urgency', () => {
