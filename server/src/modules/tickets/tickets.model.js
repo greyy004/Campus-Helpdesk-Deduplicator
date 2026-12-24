@@ -43,7 +43,7 @@ export async function lockTickets(db, ids) {
 // Finds a report by id.
 export async function findReport(db, id) {
   const result = await db.query(
-    `SELECT ${reportColumns} FROM public.child_reports WHERE id = $1`,
+    `SELECT ${reportColumns} FROM public.report_details WHERE id = $1`,
     [id],
   );
 
@@ -53,7 +53,7 @@ export async function findReport(db, id) {
 // Finds a report and locks its row.
 export async function lockReport(db, id) {
   const result = await db.query(
-    `SELECT ${reportColumns} FROM public.child_reports WHERE id = $1 FOR UPDATE`,
+    `SELECT ${reportColumns} FROM public.report_details WHERE id = $1 FOR UPDATE`,
     [id],
   );
 
@@ -63,7 +63,7 @@ export async function lockReport(db, id) {
 // Lists a ticket's reports that have one of the given statuses.
 export async function listActiveReports(db, ticketId, statuses) {
   const result = await db.query(
-    `SELECT ${reportColumns} FROM public.child_reports
+    `SELECT ${reportColumns} FROM public.report_details
      WHERE master_ticket_id = $1 AND status = ANY($2::text[]) ORDER BY created_at, id`,
     [ticketId, statuses],
   );
@@ -193,7 +193,7 @@ export async function listTicketReports(db, ticketId) {
   const result = await db.query(
     `SELECT id, reporter_user_id, category_id, title, description, similarity_score,
             department_suggestion_id, urgency_score, status, auto_master_ticket_id, created_at
-     FROM public.child_reports WHERE master_ticket_id = $1 ORDER BY created_at, id`,
+     FROM public.report_details WHERE master_ticket_id = $1 ORDER BY created_at, id`,
     [ticketId],
   );
 

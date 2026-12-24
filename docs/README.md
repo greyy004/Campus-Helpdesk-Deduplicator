@@ -7,7 +7,7 @@ This documentation explains how to build Secluva. The proposal is the requiremen
 - [System architecture](./architecture.md) defines the layers, components, and who owns each piece of state.
 - [Repository structure](./repository-structure.md) explains the current folders and where future features belong.
 - [User and system flows](./flows.md) shows report submission, duplicate review, staff triage, and administration.
-- [Data model](./data-model.md) defines the 7 tables, 4 views, and evaluation data.
+- [Data model](./data-model.md) defines the 8 tables, 5 views, and evaluation data.
 - [Database setup](../server/src/db/README.md) explains how to configure PostgreSQL and apply migrations.
 - [Algorithm design](./algorithms.md) explains text processing, duplicate detection, classification, and priority ranking.
 - [Implementation plan](./implementation-plan.md) provides phases, deliverables, and validation work.

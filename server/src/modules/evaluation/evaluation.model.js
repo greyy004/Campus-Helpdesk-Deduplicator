@@ -19,11 +19,11 @@ export async function placementMetrics(db) {
 // Precision per similarity-score bucket, for threshold tuning.
 export async function metricsBySimilarityBucket(db, bucketWidth = 0.1) {
   const result = await db.query(
-    `SELECT floor(c.similarity_score / $1) * $1 AS bucket_start,
+    `SELECT floor(p.similarity_score / $1) * $1 AS bucket_start,
             count(*) FILTER (WHERE r.outcome = 'true_positive')::int AS tp,
             count(*) FILTER (WHERE r.outcome = 'false_positive')::int AS fp
      FROM public.child_review r
-     JOIN public.child_reports c ON c.id = r.child_report_id
+     JOIN public.placements p ON p.child_report_id = r.child_report_id
      WHERE r.algorithm_attached AND r.verdict IS NOT NULL
      GROUP BY 1 ORDER BY 1`,
     [bucketWidth],

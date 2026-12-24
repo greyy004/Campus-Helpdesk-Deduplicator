@@ -11,7 +11,7 @@ Secluva stores one campus's records in PostgreSQL 15 or later.
 
 The migration command (`migrate.js`, about 40 lines) runs each SQL file in `src/db/migrations` once, in filename order, each inside a transaction. It records applied filenames in `public.schema_migrations`. It does not check checksums or take locks, so run it from one place at a time.
 
-The whole schema is `001_schema.sql`: 7 tables (`departments`, `categories`, `users`, `master_tickets`, `child_reports`, `ticket_events`, `model_state`) and 4 views. See [Data model](../../../docs/data-model.md).
+The whole schema is `001_schema.sql`: 8 tables (`departments`, `categories`, `users`, `master_tickets`, `child_reports`, `placements`, `ticket_events`, `model_state`) and 5 views. See [Data model](../../../docs/data-model.md).
 
 **If you have an older development database** from the multi-tenant schema or the earlier migration runner, drop it and create a new one.
 

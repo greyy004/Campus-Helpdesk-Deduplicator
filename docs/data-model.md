@@ -1,6 +1,6 @@
 # Data model
 
-Secluva serves one campus. The database is PostgreSQL with UUID primary keys, 7 tables, and 4 views.
+Secluva serves one campus. The database is PostgreSQL with UUID primary keys, 8 tables, and 5 views.
 
 The schema is `server/src/db/migrations/001_schema.sql`. Runtime queries belong to model files in `server/src/modules`. The workflow service owns the rules for changing tickets and reports (see [System architecture](./architecture.md)). Database constraints protect stored shape and history.
 
@@ -55,11 +55,19 @@ erDiagram
 |---|---|
 | `id`, `reporter_user_id`, `category_id`, `title`, `description`, `created_at` | The report as submitted |
 | `master_ticket_id` | Current ticket; changes when staff move or merge |
+| `status` | `open`, `in_progress`, `resolved`, `closed`, or `withdrawn` |
+
+### placements
+
+What the algorithm decided for a report. One row per report, written together with the report and never changed, so staff moves do not touch it. The `report_details` view joins it back to `child_reports` for reads.
+
+| Column | Purpose |
+|---|---|
+| `child_report_id` | The report (primary key) |
 | `auto_master_ticket_id` | The ticket the algorithm chose; empty for a manual assignment |
 | `similarity_score` | Set when the algorithm attached the report to an existing ticket; empty when it opened a new one |
 | `department_suggestion_id` | Naive Bayes suggestion |
 | `urgency_score` | Computed urgency, 0 to 1 |
-| `status` | `open`, `in_progress`, `resolved`, `closed`, or `withdrawn` |
 
 A score without an algorithm ticket is rejected by a CHECK.
 
@@ -96,6 +104,7 @@ Append-only model data. The current value of a key is its newest row (`current_m
 | `current_model_state` | Newest row per key |
 | `department_queue` | Active tickets per department: confirmed department, else the most-suggested one |
 | `ticket_priority_inputs` | Report count, unique reporters, max urgency, and last report time per active ticket |
+| `report_details` | A report joined with its placement, in one row |
 | `child_review` | Each algorithm placement with its latest verdict and outcome (true or false positive or negative) |
 
 ## Evaluation data

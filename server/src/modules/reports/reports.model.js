@@ -1,6 +1,6 @@
 // SQL for child reports.
 
-// Inserts a child report.
+// Inserts a report and its placement together.
 export async function insertReport(
   db,
   {
@@ -15,27 +15,23 @@ export async function insertReport(
     urgencyScore = 0,
   },
 ) {
-  const result = await db.query(
-    `INSERT INTO public.child_reports (
-       master_ticket_id, auto_master_ticket_id, reporter_user_id, category_id, title,
-       description, similarity_score, department_suggestion_id, urgency_score
-     )
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-     RETURNING id, master_ticket_id, auto_master_ticket_id, reporter_user_id, category_id,
-               title, description, similarity_score, department_suggestion_id,
-               urgency_score, status, created_at`,
-    [
-      masterTicketId,
-      autoMasterTicketId,
-      reporterUserId,
-      categoryId,
-      title,
-      description,
-      similarityScore,
-      departmentSuggestionId,
-      urgencyScore,
-    ],
+  const report = await db.query(
+    `INSERT INTO public.child_reports
+       (master_ticket_id, reporter_user_id, category_id, title, description)
+     VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+    [masterTicketId, reporterUserId, categoryId, title, description],
   );
+  const id = report.rows[0].id;
+
+  await db.query(
+    `INSERT INTO public.placements (
+       child_report_id, auto_master_ticket_id, similarity_score,
+       department_suggestion_id, urgency_score
+     ) VALUES ($1, $2, $3, $4, $5)`,
+    [id, autoMasterTicketId, similarityScore, departmentSuggestionId, urgencyScore],
+  );
+
+  const result = await db.query('SELECT * FROM public.report_details WHERE id = $1', [id]);
 
   return result.rows[0];
 }
